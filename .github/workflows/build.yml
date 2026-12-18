@@ -11,6 +11,10 @@ on:
         description: "patch file name inside the private repo"
         required: false
         default: "blackveil.patch"
+      extra_patch:
+        description: "optional second patch file inside the private repo, applied after the first"
+        required: false
+        default: ""
       label:
         description: "artifact label (defaults to the variant)"
         required: false
@@ -29,6 +33,7 @@ jobs:
           set -e
           git clone --depth 1 "https://x-access-token:$PAT@github.com/wesoff98-creator/blackveil.git" bvsrc
           cp "bvsrc/${{ inputs.patch_file }}" ./blackveil.patch
+          if [ -n "${{ inputs.extra_patch }}" ]; then cp "bvsrc/${{ inputs.extra_patch }}" "./${{ inputs.extra_patch }}"; fi
           ls -la blackveil.patch
           sha256sum blackveil.patch
 
@@ -60,6 +65,11 @@ jobs:
             echo "control build: patch NOT applied"
           else
             git apply --verbose ../blackveil.patch
+            if [ -n "${{ inputs.extra_patch }}" ]; then
+              cp "../${{ inputs.extra_patch }}" ../extra.patch
+              git apply --verbose ../extra.patch
+              echo "extra patch applied: ${{ inputs.extra_patch }}"
+            fi
           fi
           grep -n 'APP_PACKAGE' gradle.properties
 
