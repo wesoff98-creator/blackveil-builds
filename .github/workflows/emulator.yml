@@ -10,7 +10,7 @@ on:
       api_level:
         description: "emulator API level"
         required: false
-        default: "34"
+        default: "35"
       phone:
         description: "phone number to type (with +)"
         required: false
@@ -57,7 +57,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048
           script: bash smoke.sh
 
       - name: Upload smoke output
@@ -77,5 +77,6 @@ jobs:
             start.txt
             logcat.txt
             crash.txt
+            events.txt
             logs
           if-no-files-found: warn
