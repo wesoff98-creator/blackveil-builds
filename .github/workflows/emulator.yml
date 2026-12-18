@@ -7,6 +7,10 @@ on:
         description: "run id in the private build repo holding the BlackVeil-APK artifact"
         required: true
         default: "50210344971"
+      api_level:
+        description: "emulator API level"
+        required: false
+        default: "34"
       phone:
         description: "phone number to type (with +)"
         required: false
@@ -14,7 +18,7 @@ on:
       do_login:
         description: "yes to drive the arrow and capture the auth result"
         required: false
-        default: "yes"
+        default: "no"
 
 jobs:
   smoke:
@@ -41,48 +45,69 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Boot emulator, install, launch, drive login, capture
+      - name: Boot emulator, install, watch for crashes, capture
         uses: reactivecircus/android-emulator-runner@v2
         env:
           PHONE: ${{ inputs.phone }}
           DO_LOGIN: ${{ inputs.do_login }}
         with:
-          api-level: 30
+          api-level: ${{ inputs.api_level }}
           target: google_apis
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            adb shell wm size || true
-            adb shell wm density || true
             adb shell wm size 1080x1920 || true
             adb shell wm density 420 || true
             sleep 3
             adb install -r apk/BlackVeil.apk || true
             adb logcat -c || true
+            adb logcat -b crash -c || true
             adb shell am start -W -n com.blackveil.messenger/org.telegram.ui.LaunchActivity || true
-            sleep 30
+            for i in $(seq 1 12); do sleep 10; echo "t=${i}0s pid=$(adb shell pidof com.blackveil.messenger || echo DEAD)"; done
             adb exec-out screencap -p > 01_launch.png || true
-            adb shell pidof com.blackveil.messenger || echo PROCESS_DEAD
+            echo "--- rotate ---"
+            adb shell settings put system accelerometer_rotation 0 || true
+            adb shell settings put system user_rotation 1 || true
+            sleep 8
+            adb exec-out screencap -p > 02_land.png || true
+            adb shell settings put system user_rotation 0 || true
+            sleep 5
+            echo "--- background / foreground ---"
+            adb shell input keyevent 3 || true
+            sleep 8
+            echo "after home pid=$(adb shell pidof com.blackveil.messenger || echo DEAD)"
+            adb shell am start -W -n com.blackveil.messenger/org.telegram.ui.LaunchActivity || true
+            sleep 12
+            adb exec-out screencap -p > 03_after_bg.png || true
+            echo "after fg pid=$(adb shell pidof com.blackveil.messenger || echo DEAD)"
             if [ "$DO_LOGIN" = "yes" ]; then
               adb shell input tap 540 1000 || true
               sleep 3
               adb shell input text "$PHONE" || true
               sleep 3
-              adb exec-out screencap -p > 02_typed.png || true
+              adb exec-out screencap -p > 04_typed.png || true
               adb shell input keyevent 66 || true
               sleep 5
-              adb exec-out screencap -p > 03_confirm.png || true
+              adb exec-out screencap -p > 05_confirm.png || true
               adb shell input keyevent 66 || true
               sleep 25
-              adb exec-out screencap -p > 04_after.png || true
+              adb exec-out screencap -p > 06_after_send.png || true
             fi
+            echo "--- crash buffer ---"
+            adb logcat -b crash -d > crash.txt || true
+            tail -120 crash.txt || true
+            echo "--- fatal in main log ---"
+            adb logcat -d > logcat.txt || true
+            grep -n -A 30 'FATAL EXCEPTION' logcat.txt | head -80 || true
+            echo "--- tombstones ---"
+            adb shell ls -la /data/tombstones 2>&1 | tail -5 || true
+            echo "--- app log files ---"
             adb shell ls -la /sdcard/Android/data/com.blackveil.messenger/files/ 2>&1 | head -20 || true
             adb pull /sdcard/Android/data/com.blackveil.messenger/files/logs logs 2>&1 | tail -2 || true
-            adb logcat -d > logcat.txt || true
-            echo "--- FATAL ---"; grep -n -A 25 'FATAL EXCEPTION' logcat.txt | head -50 || true
-            echo "--- auth/api lines in logcat ---"; grep -aiE 'sendCode|api_id|API_ID|FLOOD|PHONE_NUMBER|tgnet|auth\.' logcat.txt | tail -40 || true
-            for f in logs/*; do echo "== $f"; grep -aiE 'sendCode|api_id|API_ID|FLOOD|PHONE_NUMBER|auth\.|error' "$f" | tail -30 || true; done || true
+            for f in logs/*; do echo "== $f"; tail -60 "$f" || true; done || true
+            echo "--- auth/api lines ---"
+            grep -aiE 'sendCode|api_id|API_ID|FLOOD|PHONE_NUMBER|tgnet' logcat.txt | tail -30 || true
 
       - name: Upload smoke output
         if: always()
@@ -91,9 +116,12 @@ jobs:
           name: smoke-output
           path: |
             01_launch.png
-            02_typed.png
-            03_confirm.png
-            04_after.png
+            02_land.png
+            03_after_bg.png
+            04_typed.png
+            05_confirm.png
+            06_after_send.png
             logcat.txt
+            crash.txt
             logs
           if-no-files-found: warn
