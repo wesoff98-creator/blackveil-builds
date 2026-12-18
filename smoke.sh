@@ -4,6 +4,26 @@ PHONE="${PHONE:-+201111156175}"
 APP="${APP:-com.blackveil.messenger}"
 DO_LOGIN="${DO_LOGIN:-no}"
 
+tap_allow() {
+  adb shell uiautomator dump /sdcard/ui_perm.xml > /dev/null 2>&1 || true
+  adb pull /sdcard/ui_perm.xml ui_perm.xml > /dev/null 2>&1 || true
+  python3 - <<'PYEOF'
+import re
+try:
+    x = open('ui_perm.xml', encoding='utf-8').read()
+except Exception:
+    raise SystemExit
+for m in re.finditer(r'<node[^>]*>', x):
+    t = m.group(0)
+    txt = re.search(r'text="([^"]*)"', t)
+    bnd = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', t)
+    if txt and bnd and txt.group(1).strip() in ('Allow', 'ALLOW', 'While using the app'):
+        x1, y1, x2, y2 = map(int, bnd.groups())
+        print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
+        break
+PYEOF
+}
+
 adb shell wm size || true
 adb shell wm density || true
 adb shell wm size 1080x1920 || true
@@ -13,6 +33,8 @@ sleep 3
 adb install -r apk/*.apk > install.txt 2>&1 || true
 cat install.txt
 adb shell pm list packages | grep -E "blackveil|telegram" || echo "NOT_INSTALLED"
+for P in android.permission.READ_PHONE_STATE android.permission.READ_CALL_LOG android.permission.CALL_PHONE android.permission.READ_PHONE_NUMBERS android.permission.READ_CONTACTS android.permission.POST_NOTIFICATIONS android.permission.WRITE_EXTERNAL_STORAGE; do adb shell pm grant ${APP} $P 2>/dev/null || true; done
+echo "permissions granted"
 
 adb logcat -c || true
 adb logcat -b crash -c || true
@@ -49,7 +71,10 @@ if [ "$DO_LOGIN" = "yes" ]; then
   echo "--- intro -> login ---"
   adb exec-out screencap -p > 05_intro.png || true
   adb shell input tap 540 1634 || true
-  sleep 5
+  sleep 4
+  COORD=$(tap_allow); if [ -n "$COORD" ]; then echo "permission dialog, tapping Allow at $COORD"; adb shell input tap $COORD || true; sleep 3; fi
+  COORD=$(tap_allow); if [ -n "$COORD" ]; then echo "second permission dialog, tapping Allow at $COORD"; adb shell input tap $COORD || true; sleep 3; fi
+  sleep 3
   adb exec-out screencap -p > 06_login.png || true
   adb shell uiautomator dump /sdcard/ui_login.xml > /dev/null 2>&1 || true
   adb pull /sdcard/ui_login.xml ui_login.xml > /dev/null 2>&1 || true
