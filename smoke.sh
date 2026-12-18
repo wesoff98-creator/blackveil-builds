@@ -40,6 +40,15 @@ adb shell uiautomator dump /sdcard/ui_home.xml > /dev/null 2>&1 || true
 adb pull /sdcard/ui_home.xml ui_home.xml > /dev/null 2>&1 || true
 grep -o 'text="[^"]*"' ui_home.xml 2>/dev/null | sort -u | head -20 || true
 grep -o 'content-desc="[^"]*"' ui_home.xml 2>/dev/null | sort -u | head -20 || true
+echo "--- app drawer label check ---"
+adb shell input swipe 540 1700 540 500 300 || true
+sleep 3
+adb shell uiautomator dump /sdcard/ui_drawer.xml > /dev/null 2>&1 || true
+adb pull /sdcard/ui_drawer.xml ui_drawer.xml > /dev/null 2>&1 || true
+grep -o 'text="[^"]*"' ui_drawer.xml 2>/dev/null | sort -u | head -40 || true
+echo "--- package label from dumpsys ---"
+adb shell dumpsys package ${APP} 2>/dev/null | grep -m3 -i 'labelRes\|nonLocalizedLabel' || true
+adb shell input keyevent KEYCODE_HOME || true
 for P in android.permission.READ_PHONE_STATE android.permission.READ_CALL_LOG android.permission.CALL_PHONE android.permission.READ_PHONE_NUMBERS android.permission.READ_CONTACTS android.permission.POST_NOTIFICATIONS android.permission.WRITE_EXTERNAL_STORAGE; do adb shell pm grant ${APP} $P 2>/dev/null || true; done
 echo "permissions granted"
 
