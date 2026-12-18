@@ -2,6 +2,11 @@ name: Build BlackVeil APK
 
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: "A = base privacy flags, B = all flags on"
+        required: true
+        default: "A"
 
 jobs:
   build:
@@ -63,13 +68,36 @@ jobs:
               open(p, 'w', encoding='utf-8').write(s)
               print('api credentials injected')
           else:
-              print('WARNING: TG_API_ID / TG_API_HASH secrets missing on this repo, keeping the defaults')
+              print('WARNING: api secrets missing on this repo, keeping the defaults')
           PY2
           grep -n 'APP_ID = \|APP_HASH =' src/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java | head -2
 
+      - name: Set BlackVeil flags for this variant
+        env:
+          VARIANT: ${{ inputs.variant }}
+        run: |
+          python3 - <<'PY2'
+          import os, re
+          v = os.environ.get('VARIANT', 'A').strip().upper()
+          p = 'src/TMessagesProj/src/main/java/org/telegram/messenger/BlackVeil.java'
+          s = open(p, encoding='utf-8').read()
+          base = {'ghostMode': True, 'antiDelete': True, 'noSponsored': True,
+                  'freeScreenshots': False, 'noScreenshotNotice': False,
+                  'keepExpiringMedia': True, 'premiumUnlock': False}
+          if v == 'B':
+              base = {k: True for k in base}
+          for name, val in base.items():
+              s, n = re.subn(r'(public static boolean %s = )(true|false);' % name,
+                             r'\g<1>%s;' % ('true' if val else 'false'), s)
+              print(name, '->', val, 'replacements', n)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('variant', v)
+          PY2
+          grep -n 'public static boolean' src/TMessagesProj/src/main/java/org/telegram/messenger/BlackVeil.java
+
       - name: Point google-services at the BlackVeil package
         run: |
-          python3 - <<'PY'
+          python3 - <<'PY2'
           import copy, json
           for p in ['src/TMessagesProj_AppStandalone/google-services.json', 'src/TMessagesProj/google-services.json']:
               d = json.load(open(p))
@@ -81,25 +109,27 @@ jobs:
                   with open(p, 'w') as f:
                       json.dump(d, f, indent=2)
               print(p, [c['client_info']['android_client_info']['package_name'] for c in json.load(open(p))['client']])
-          PY
+          PY2
 
       - name: Build APK
         working-directory: src
         run: |
           chmod +x gradlew
-          ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon --stacktrace
+          /usr/bin/time -f 'WALL %e s' ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon --stacktrace 2>&1 | tee ../build.log
+          grep -E 'BUILD SUCCESSFUL|BUILD FAILED|WALL' ../build.log | tail -5
 
       - name: Collect APK
         working-directory: src
         run: |
+          V="${{ inputs.variant }}"
           mkdir -p out
-          find TMessagesProj_AppStandalone/build/outputs -name '*.apk' -exec cp {} out/BlackVeil.apk \;
+          find TMessagesProj_AppStandalone/build/outputs -name '*.apk' -exec cp {} "out/BlackVeil-$V.apk" \;
           ls -la out
-          sha256sum out/BlackVeil.apk
+          sha256sum "out/BlackVeil-$V.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BlackVeil-APK
-          path: src/out/BlackVeil.apk
+          name: BlackVeil-${{ inputs.variant }}
+          path: src/out/BlackVeil-${{ inputs.variant }}.apk
           if-no-files-found: error
