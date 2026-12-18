@@ -48,8 +48,8 @@ jobs:
 
       - name: Inject api_id and api_hash
         env:
-          TG_API_ID: ${{ secrets.TG_API_ID }}
-          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_API_ID: ${{ secrets.TGAP_ID || secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TGAP_HASH || secrets.TG_API_HASH }}
         run: |
           python3 - <<'PY2'
           import os, re
