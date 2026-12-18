@@ -7,6 +7,14 @@ on:
         description: "run id in the private build repo holding the APK artifact"
         required: true
         default: "50210344971"
+      apk_url:
+        description: "optional direct APK URL (control builds); empty means pull the artifact"
+        required: false
+        default: ""
+      app_package:
+        description: "package to launch"
+        required: false
+        default: "com.blackveil.messenger"
       artifact_name:
         description: "artifact name to pull (BlackVeil-A / BlackVeil-B)"
         required: false
@@ -42,8 +50,12 @@ jobs:
           mkdir -p apk
           AID=$(curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/runs/$RID/artifacts" | python3 -c "import json,sys,os; d=json.load(sys.stdin); print([a['id'] for a in d['artifacts'] if a['name']==os.environ['ART']][0])")
           echo "artifact=$AID"
-          curl -sL -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/artifacts/$AID/zip" -o apk.zip
-          unzip -o apk.zip -d apk
+          if [ -n "${{ inputs.apk_url }}" ]; then
+            curl -sL "${{ inputs.apk_url }}" -o apk/control.apk
+          else
+            curl -sL -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/artifacts/$AID/zip" -o apk.zip
+            unzip -o apk.zip -d apk
+          fi
           ls -la apk; sha256sum apk/*.apk
 
       - name: Enable KVM
@@ -56,6 +68,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           PHONE: ${{ inputs.phone }}
+          APP: ${{ inputs.app_package }}
           DO_LOGIN: ${{ inputs.do_login }}
         with:
           api-level: ${{ inputs.api_level }}
