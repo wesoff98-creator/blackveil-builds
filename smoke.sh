@@ -46,18 +46,42 @@ adb exec-out screencap -p > 04_after_bg.png || true
 echo "pid after fg: $(adb shell pidof ${APP} || echo DEAD)"
 
 if [ "$DO_LOGIN" = "yes" ]; then
-  echo "--- login flow ---"
-  adb shell input tap 540 1000 || true
-  sleep 3
-  adb shell input text "$PHONE" || true
-  sleep 3
-  adb exec-out screencap -p > 05_typed.png || true
-  adb shell input keyevent 66 || true
+  echo "--- intro -> login ---"
+  adb exec-out screencap -p > 05_intro.png || true
+  adb shell input tap 540 1634 || true
   sleep 5
-  adb exec-out screencap -p > 06_confirm.png || true
+  adb exec-out screencap -p > 06_login.png || true
+  adb shell uiautomator dump /sdcard/ui_login.xml > /dev/null 2>&1 || true
+  adb pull /sdcard/ui_login.xml ui_login.xml > /dev/null 2>&1 || true
+  echo "--- type the number ---"
+  adb shell input tap 540 1000 || true
+  sleep 2
+  adb shell input text "$PHONE" || true
+  sleep 2
+  adb exec-out screencap -p > 07_typed.png || true
+  adb shell uiautomator dump /sdcard/ui_typed.xml > /dev/null 2>&1 || true
+  adb pull /sdcard/ui_typed.xml ui_typed.xml > /dev/null 2>&1 || true
+  if ! grep -q "201111156175" ui_typed.xml 2>/dev/null; then
+    echo "number not in field, retrying at another position"
+    adb shell input tap 540 900 || true
+    sleep 2
+    adb shell input text "$PHONE" || true
+    sleep 2
+    adb exec-out screencap -p > 07b_typed.png || true
+    adb shell uiautomator dump /sdcard/ui_typed2.xml > /dev/null 2>&1 || true
+    adb pull /sdcard/ui_typed2.xml ui_typed2.xml > /dev/null 2>&1 || true
+  fi
+  echo "--- first ENTER (confirm sheet) ---"
+  adb shell input keyevent 66 || true
+  sleep 4
+  adb exec-out screencap -p > 08_confirm.png || true
+  echo "--- second ENTER (send code) ---"
   adb shell input keyevent 66 || true
   sleep 25
-  adb exec-out screencap -p > 07_after_send.png || true
+  adb exec-out screencap -p > 09_after_send.png || true
+  adb shell uiautomator dump /sdcard/ui_after.xml > /dev/null 2>&1 || true
+  adb pull /sdcard/ui_after.xml ui_after.xml > /dev/null 2>&1 || true
+  grep -o 'text="[^"]*"' ui_after.xml 2>/dev/null | sort -u | head -25 || true
 fi
 
 echo "--- crash buffer ---"
