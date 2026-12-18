@@ -135,6 +135,14 @@ if [ "$DO_LOGIN" = "yes" ]; then
   grep -o 'text="[^"]*"' ui_after.xml 2>/dev/null | sort -u | head -25 || true
 fi
 
+echo "--- 30 second tail with the app in the foreground ---"
+sleep 30
+adb shell pidof ${APP} > final_pid.txt 2>/dev/null || true
+echo "pid at end: $(cat final_pid.txt)"
+adb exec-out screencap -p > 06_final.png || true
+adb logcat -d > logcat_final.txt 2>/dev/null || true
+echo "fatal at end: $(grep -c 'FATAL EXCEPTION' logcat_final.txt 2>/dev/null || echo 0)"
+
 echo "--- crash buffer ---"
 adb logcat -b crash -d > crash.txt || true
 tail -150 crash.txt || true
