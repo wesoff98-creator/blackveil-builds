@@ -9,7 +9,7 @@ adb shell wm size 1080x1920 || true
 adb shell wm density 420 || true
 sleep 3
 
-adb install -r apk/BlackVeil.apk > install.txt 2>&1 || true
+adb install -r apk/BlackVeil-*.apk > install.txt 2>&1 || true
 cat install.txt
 adb shell pm list packages | grep blackveil || echo "NOT_INSTALLED"
 
