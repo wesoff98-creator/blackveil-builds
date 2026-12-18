@@ -87,6 +87,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048
           script: bash smoke.sh
 
+      - name: Fail on crash
+        if: always()
+        run: |
+          if [ ! -s final_pid.txt ]; then echo "PROCESS_NOT_ALIVE_AT_END"; exit 1; fi
+          if grep -q 'FATAL EXCEPTION' logcat.txt logcat_final.txt 2>/dev/null; then echo "FATAL_FOUND"; grep -h 'FATAL EXCEPTION' logcat.txt logcat_final.txt | head -3; exit 1; fi
+          echo "NO_CRASH_AND_ALIVE"
+
       - name: Upload smoke output
         if: always()
         uses: actions/upload-artifact@v4
@@ -101,6 +108,9 @@ jobs:
             05_page2.png
             03_land.png
             04_after_bg.png
+            06_final.png
+            final_pid.txt
+            logcat_final.txt
             05_intro.png
             06_login.png
             07_typed.png
