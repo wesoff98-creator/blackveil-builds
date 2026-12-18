@@ -12,7 +12,7 @@ on:
         required: false
         default: "+201111156175"
       do_login:
-        description: "press the arrow twice and capture the auth result"
+        description: "yes to drive the arrow and capture the auth result"
         required: false
         default: "yes"
 
@@ -53,60 +53,36 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            set +e
-            adb install -r apk/BlackVeil.apk
-            echo "install_exit=$?"
-            adb logcat -c
-            adb shell am start -W -n com.blackveil.messenger/org.telegram.ui.LaunchActivity
+            adb shell wm size || true
+            adb shell wm density || true
+            adb shell wm size 1080x1920 || true
+            adb shell wm density 420 || true
+            sleep 3
+            adb install -r apk/BlackVeil.apk || true
+            adb logcat -c || true
+            adb shell am start -W -n com.blackveil.messenger/org.telegram.ui.LaunchActivity || true
             sleep 30
-            adb exec-out screencap -p > 01_launch.png
-            echo "--- process ---"; adb shell pidof com.blackveil.messenger || echo PROCESS_DEAD
-            echo "--- ui dump ---"
-            adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-            adb pull /sdcard/ui.xml ui.xml > /dev/null 2>&1
-            python3 - <<'PY'
-            import re
-            try:
-                x = open('ui.xml', encoding='utf-8').read()
-            except Exception as e:
-                print('no ui dump', e); raise SystemExit
-            for m in re.finditer(r'<node[^>]*>', x):
-                t = m.group(0)
-                cls = re.search(r'class="([^"]*)"', t)
-                txt = re.search(r'text="([^"]*)"', t)
-                bnd = re.search(r'bounds="([^"]*)"', t)
-                if cls and ('Edit' in cls.group(1) or (txt and txt.group(1).strip())):
-                    print(cls.group(1), '|', (txt.group(1) if txt else ''), '|', bnd.group(1) if bnd else '')
-            PY
+            adb exec-out screencap -p > 01_launch.png || true
+            adb shell pidof com.blackveil.messenger || echo PROCESS_DEAD
             if [ "$DO_LOGIN" = "yes" ]; then
-              echo "--- type the number ---"
-              adb shell input tap 540 980
-              sleep 2
-              adb shell input text "$PHONE"
+              adb shell input tap 540 1000 || true
               sleep 3
-              adb exec-out screencap -p > 02_typed.png
-              echo "--- first press (confirm sheet) ---"
-              adb shell input keyevent 66
-              sleep 4
-              adb exec-out screencap -p > 03_confirm.png
-              adb shell uiautomator dump /sdcard/ui2.xml > /dev/null 2>&1
-              adb pull /sdcard/ui2.xml ui2.xml > /dev/null 2>&1
-              grep -o 'text="[^"]*"' ui2.xml | sort -u | head -30
-              echo "--- second press (send code) ---"
-              adb shell input keyevent 66
+              adb shell input text "$PHONE" || true
+              sleep 3
+              adb exec-out screencap -p > 02_typed.png || true
+              adb shell input keyevent 66 || true
+              sleep 5
+              adb exec-out screencap -p > 03_confirm.png || true
+              adb shell input keyevent 66 || true
               sleep 25
-              adb exec-out screencap -p > 04_after.png
-              adb shell uiautomator dump /sdcard/ui3.xml > /dev/null 2>&1
-              adb pull /sdcard/ui3.xml ui3.xml > /dev/null 2>&1
-              grep -o 'text="[^"]*"' ui3.xml | sort -u | head -30
+              adb exec-out screencap -p > 04_after.png || true
             fi
-            echo "--- app log files ---"
-            adb shell ls -la /sdcard/Android/data/com.blackveil.messenger/files/logs/ 2>&1 | head
-            adb pull /sdcard/Android/data/com.blackveil.messenger/files/logs logs 2>&1 | tail -3
-            for f in logs/*.txt logs/*.log; do [ -f "$f" ] && echo "== $f" && grep -aiE 'sendCode|api_id|FLOOD|PHONE_NUMBER|auth\.|error' "$f" | tail -40; done
-            adb logcat -d > logcat.txt
-            echo "--- FATAL ---"; grep -n -A 30 'FATAL EXCEPTION' logcat.txt | head -60
-            echo "--- tgnet/api lines ---"; grep -aiE 'tgnet|sendCode|API_ID|FLOOD|blackveil' logcat.txt | tail -40
+            adb shell ls -la /sdcard/Android/data/com.blackveil.messenger/files/ 2>&1 | head -20 || true
+            adb pull /sdcard/Android/data/com.blackveil.messenger/files/logs logs 2>&1 | tail -2 || true
+            adb logcat -d > logcat.txt || true
+            echo "--- FATAL ---"; grep -n -A 25 'FATAL EXCEPTION' logcat.txt | head -50 || true
+            echo "--- auth/api lines in logcat ---"; grep -aiE 'sendCode|api_id|API_ID|FLOOD|PHONE_NUMBER|tgnet|auth\.' logcat.txt | tail -40 || true
+            for f in logs/*; do echo "== $f"; grep -aiE 'sendCode|api_id|API_ID|FLOOD|PHONE_NUMBER|auth\.|error' "$f" | tail -30 || true; done || true
 
       - name: Upload smoke output
         if: always()
@@ -118,9 +94,6 @@ jobs:
             02_typed.png
             03_confirm.png
             04_after.png
-            ui.xml
-            ui2.xml
-            ui3.xml
             logcat.txt
             logs
           if-no-files-found: warn
