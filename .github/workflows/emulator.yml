@@ -86,6 +86,7 @@ jobs:
         with:
           name: smoke-output
           path: |
+            00_splash.png
             01_launch.png
             02_after2min.png
             03_land.png
