@@ -40,7 +40,9 @@ adb logcat -c || true
 adb logcat -b crash -c || true
 adb shell am start -W -n ${APP}/org.telegram.ui.LaunchActivity > start.txt 2>&1 || true
 cat start.txt
-sleep 10
+sleep 2
+adb exec-out screencap -p > 00_splash.png || true
+sleep 8
 adb exec-out screencap -p > 01_launch.png || true
 echo "pid after 10s: $(adb shell pidof ${APP} || echo DEAD)"
 
