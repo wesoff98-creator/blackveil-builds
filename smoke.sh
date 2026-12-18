@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -x
-PHONE="${PHONE:-+201111156175}"
+PHONE="${PHONE:-+${PHONE#+}}"
 APP="${APP:-com.blackveil.messenger}"
 DO_LOGIN="${DO_LOGIN:-no}"
 
@@ -107,7 +107,7 @@ if [ "$DO_LOGIN" = "yes" ]; then
   adb exec-out screencap -p > 07_typed.png || true
   adb shell uiautomator dump /sdcard/ui_typed.xml > /dev/null 2>&1 || true
   adb pull /sdcard/ui_typed.xml ui_typed.xml > /dev/null 2>&1 || true
-  if ! grep -q "201111156175" ui_typed.xml 2>/dev/null; then
+  if ! grep -q "+${PHONE#+}" ui_typed.xml 2>/dev/null; then
     echo "number not in field, retrying at another position"
     adb shell input tap 540 900 || true
     sleep 2
