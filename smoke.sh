@@ -73,3 +73,10 @@ adb pull /sdcard/Android/data/com.blackveil.messenger/files/logs logs 2>&1 | tai
 for f in logs/*; do echo "== $f"; tail -80 "$f" || true; done || true
 echo "--- auth/api lines ---"
 grep -aiE 'sendCode|api_id|API_ID|FLOOD|PHONE_NUMBER|tgnet' logcat.txt | tail -30 || true
+echo "--- system kills (events buffer) ---"
+adb logcat -b events -d > events.txt || true
+grep -aE 'am_kill|am_proc_died|am_anr|am_crash|am_low_memory' events.txt | grep -aiE 'blackveil|telegram' | tail -30 || true
+echo "--- lmk / oom ---"
+grep -aiE 'lowmemorykiller|OutOfMemory|lmkd|kill.*blackveil|blackveil.*kill' logcat.txt | tail -30 || true
+echo "--- memory info ---"
+adb shell dumpsys meminfo com.blackveil.messenger 2>&1 | head -25 || true
