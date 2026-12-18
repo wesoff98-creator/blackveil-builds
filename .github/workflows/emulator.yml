@@ -4,9 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       apk_run_id:
-        description: "run id in the private build repo holding the BlackVeil-APK artifact"
+        description: "run id in the private build repo holding the APK artifact"
         required: true
         default: "50210344971"
+      artifact_name:
+        description: "artifact name to pull (BlackVeil-A / BlackVeil-B)"
+        required: false
+        default: "BlackVeil-A"
       api_level:
         description: "emulator API level"
         required: false
@@ -32,14 +36,15 @@ jobs:
         env:
           PAT: ${{ secrets.BV_PAT }}
           RID: ${{ inputs.apk_run_id }}
+          ART: ${{ inputs.artifact_name }}
         run: |
           set -e
           mkdir -p apk
-          AID=$(curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/runs/$RID/artifacts" | python3 -c "import json,sys; d=json.load(sys.stdin); print([a['id'] for a in d['artifacts'] if a['name']=='BlackVeil-APK'][0])")
+          AID=$(curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/runs/$RID/artifacts" | python3 -c "import json,sys,os; d=json.load(sys.stdin); print([a['id'] for a in d['artifacts'] if a['name']==os.environ['ART']][0])")
           echo "artifact=$AID"
           curl -sL -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/artifacts/$AID/zip" -o apk.zip
           unzip -o apk.zip -d apk
-          sha256sum apk/BlackVeil.apk
+          ls -la apk; sha256sum apk/*.apk
 
       - name: Enable KVM
         run: |
