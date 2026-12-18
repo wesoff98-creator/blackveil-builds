@@ -90,9 +90,15 @@ jobs:
             02_after2min.png
             03_land.png
             04_after_bg.png
-            05_typed.png
-            06_confirm.png
-            07_after_send.png
+            05_intro.png
+            06_login.png
+            07_typed.png
+            07b_typed.png
+            08_confirm.png
+            09_after_send.png
+            ui_login.xml
+            ui_typed.xml
+            ui_after.xml
             install.txt
             start.txt
             logcat.txt
