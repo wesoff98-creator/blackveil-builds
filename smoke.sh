@@ -102,7 +102,7 @@ if [ "$DO_LOGIN" = "yes" ]; then
   adb shell input keyevent KEYCODE_MOVE_END || true
   for i in $(seq 1 30); do adb shell input keyevent 67 || true; done
   sleep 1
-  adb shell input text "+201111156175" || true
+  adb shell input text "+${PHONE#+}" || true
   sleep 2
   adb exec-out screencap -p > 07_typed.png || true
   adb shell uiautomator dump /sdcard/ui_typed.xml > /dev/null 2>&1 || true
