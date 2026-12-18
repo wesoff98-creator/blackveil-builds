@@ -138,6 +138,7 @@ jobs:
         working-directory: src
         run: |
           chmod +x gradlew
+          set -o pipefail
           /usr/bin/time -f 'WALL %e s' ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon --stacktrace 2>&1 | tee ../build.log
           grep -E 'BUILD SUCCESSFUL|BUILD FAILED|WALL' ../build.log | tail -5
 
