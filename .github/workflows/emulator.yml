@@ -1,0 +1,67 @@
+name: Emulator smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_run_id:
+        description: "run id in the private build repo holding the BlackVeil-APK artifact"
+        required: true
+        default: "50210344971"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Fetch the APK artifact from the private build repo
+        env:
+          PAT: ${{ secrets.BV_PAT }}
+          RID: ${{ inputs.apk_run_id }}
+        run: |
+          set -e
+          mkdir -p apk
+          AID=$(curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/runs/$RID/artifacts" | python3 -c "import json,sys; d=json.load(sys.stdin); print([a['id'] for a in d['artifacts'] if a['name']=='BlackVeil-APK'][0])")
+          echo "artifact=$AID"
+          curl -sL -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/artifacts/$AID/zip" -o apk.zip
+          unzip -o apk.zip -d apk
+          sha256sum apk/BlackVeil.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot emulator, install, launch, capture logcat
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set +e
+            adb install -r apk/BlackVeil.apk
+            echo "install_exit=$?"
+            adb logcat -c
+            adb shell am start -W -n com.blackveil.messenger/org.telegram.ui.LaunchActivity
+            sleep 60
+            echo "--- process ---"
+            adb shell pidof com.blackveil.messenger || echo "PROCESS_DEAD"
+            adb logcat -d > logcat.txt
+            echo "--- FATAL EXCEPTION ---"
+            grep -n -A 45 "FATAL EXCEPTION" logcat.txt | head -140 || echo "no fatal exception"
+            adb exec-out screencap -p > screen.png
+            ls -la screen.png logcat.txt
+
+      - name: Upload smoke output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-output
+          path: |
+            logcat.txt
+            screen.png
+          if-no-files-found: warn
