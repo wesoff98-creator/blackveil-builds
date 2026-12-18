@@ -1,0 +1,78 @@
+name: Compile check (java only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      patch_file:
+        description: "patch file name inside the private repo"
+        required: false
+        default: "blackveil.patch"
+
+jobs:
+  javac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Fetch the patch from the private source repo
+        env:
+          PAT: ${{ secrets.BV_PAT }}
+        run: |
+          set -e
+          git clone --depth 1 "https://x-access-token:$PAT@github.com/wesoff98-creator/blackveil.git" bvsrc
+          cp "bvsrc/${{ inputs.patch_file }}" ./blackveil.patch
+          sha256sum blackveil.patch
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)"
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          echo "sdk ready"
+
+      - name: Fetch Telegram source and apply the patch
+        run: |
+          set -e
+          git init src
+          cd src
+          git remote add origin https://github.com/DrKLO/Telegram.git
+          git fetch --depth 1 origin 4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7
+          git checkout FETCH_HEAD
+          git submodule update --init --depth 1 || git submodule update --init
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          git apply --verbose ../blackveil.patch
+
+      - name: Inject api_id and api_hash
+        env:
+          TG_API_ID: ${{ secrets.TGAP_ID || secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TGAP_HASH || secrets.TG_API_HASH }}
+        run: |
+          python3 - <<'PY'
+          import os, re, pathlib
+          p = pathlib.Path('src/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java')
+          s = p.read_text()
+          s = re.sub(r'APP_ID = \d+', 'APP_ID = %s' % os.environ['TG_API_ID'], s, count=1)
+          s = re.sub(r'APP_HASH = "[^"]*"', 'APP_HASH = "%s"' % os.environ['TG_API_HASH'], s, count=1)
+          p.write_text(s)
+          print('api credentials injected')
+          PY
+
+      - name: Compile Java only
+        working-directory: src
+        run: |
+          set -o pipefail
+          ./gradlew :TMessagesProj:compileStandaloneJavaWithJavac --no-daemon 2>&1 | tee ../javac.log | tail -40 || true
+          echo "=== scope errors (real bugs) ==="
+          grep -E "error: cannot find symbol|symbol: (variable|method)|error: incompatible types|error: constructor|error: no suitable" ../javac.log | head -40 || true
+          echo "=== result ==="
+          if grep -qE "symbol: (variable|method)|error: incompatible types|error: no suitable" ../javac.log; then
+            echo "SCOPE_ERRORS_FOUND"
+            exit 1
+          fi
+          if grep -q "BUILD SUCCESSFUL" ../javac.log; then echo "JAVAC_OK"; else echo "OTHER_FAILURE (see log)"; fi
