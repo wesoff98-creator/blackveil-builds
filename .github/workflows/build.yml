@@ -46,6 +46,27 @@ jobs:
           git apply --verbose ../blackveil.patch
           grep -n 'APP_PACKAGE' gradle.properties
 
+      - name: Inject api_id and api_hash
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          python3 - <<'PY2'
+          import os, re
+          p = 'src/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java'
+          s = open(p, encoding='utf-8').read()
+          aid = os.environ.get('TG_API_ID', '').strip()
+          ahash = os.environ.get('TG_API_HASH', '').strip()
+          if aid and ahash:
+              s = re.sub(r'public static int APP_ID = \d+;', 'public static int APP_ID = %s;' % aid, s)
+              s = re.sub(r'public static String APP_HASH = "[^"]*";', 'public static String APP_HASH = "%s";' % ahash, s)
+              open(p, 'w', encoding='utf-8').write(s)
+              print('api credentials injected')
+          else:
+              print('WARNING: TG_API_ID / TG_API_HASH secrets missing on this repo, keeping the defaults')
+          PY2
+          grep -n 'APP_ID = \|APP_HASH =' src/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java | head -2
+
       - name: Point google-services at the BlackVeil package
         run: |
           python3 - <<'PY'
