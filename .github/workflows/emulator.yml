@@ -52,9 +52,9 @@ jobs:
             echo "control apk: $APK_URL"
             curl -sL "$APK_URL" -o apk/control.apk
           else
-            AID=$(curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/runs/$RID/artifacts" | python3 -c "import json,sys,os; d=json.load(sys.stdin); print([a['id'] for a in d['artifacts'] if a['name']==os.environ['ART']][0])")
+            AID=$(curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$RID/artifacts" | python3 -c "import json,sys,os; d=json.load(sys.stdin); print([a['id'] for a in d['artifacts'] if a['name']==os.environ['ART']][0])")
             echo "artifact=$AID"
-            curl -sL -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/artifacts/$AID/zip" -o apk.zip
+            curl -sL -H "Authorization: token $PAT" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" -o apk.zip
             unzip -o apk.zip -d apk
           fi
           ls -la apk
