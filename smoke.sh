@@ -67,6 +67,11 @@ for i in $(seq 1 12); do
   echo "t=${i}0s pid=$(adb shell pidof ${APP} || echo DEAD)"
 done
 adb exec-out screencap -p > 02_after2min.png || true
+adb shell input swipe 950 1200 150 1200 250 || true
+sleep 4
+adb exec-out screencap -p > 05_page2.png || true
+adb shell input swipe 150 1200 950 1200 250 || true
+sleep 3
 
 echo "--- rotate ---"
 adb shell settings put system accelerometer_rotation 0 || true
