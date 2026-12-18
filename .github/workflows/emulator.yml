@@ -5,20 +5,20 @@ on:
     inputs:
       apk_run_id:
         description: "run id in the private build repo holding the APK artifact"
-        required: true
-        default: "50210344971"
+        required: false
+        default: "50221654947"
+      artifact_name:
+        description: "artifact name to pull (BlackVeil-A / BlackVeil-B)"
+        required: false
+        default: "BlackVeil-A"
       apk_url:
-        description: "optional direct APK URL (control builds); empty means pull the artifact"
+        description: "optional direct APK URL (control runs); empty means pull the artifact"
         required: false
         default: ""
       app_package:
         description: "package to launch"
         required: false
         default: "com.blackveil.messenger"
-      artifact_name:
-        description: "artifact name to pull (BlackVeil-A / BlackVeil-B)"
-        required: false
-        default: "BlackVeil-A"
       api_level:
         description: "emulator API level"
         required: false
@@ -40,23 +40,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch the APK artifact from the private build repo
+      - name: Fetch the APK (artifact or control URL)
         env:
           PAT: ${{ secrets.BV_PAT }}
           RID: ${{ inputs.apk_run_id }}
           ART: ${{ inputs.artifact_name }}
+          APK_URL: ${{ inputs.apk_url }}
         run: |
-          set -e
           mkdir -p apk
-          AID=$(curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/runs/$RID/artifacts" | python3 -c "import json,sys,os; d=json.load(sys.stdin); print([a['id'] for a in d['artifacts'] if a['name']==os.environ['ART']][0])")
-          echo "artifact=$AID"
-          if [ -n "${{ inputs.apk_url }}" ]; then
-            curl -sL "${{ inputs.apk_url }}" -o apk/control.apk
+          if [ -n "$APK_URL" ]; then
+            echo "control apk: $APK_URL"
+            curl -sL "$APK_URL" -o apk/control.apk
           else
+            AID=$(curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/runs/$RID/artifacts" | python3 -c "import json,sys,os; d=json.load(sys.stdin); print([a['id'] for a in d['artifacts'] if a['name']==os.environ['ART']][0])")
+            echo "artifact=$AID"
             curl -sL -H "Authorization: token $PAT" "https://api.github.com/repos/wesoff98-creator/blackveil/actions/artifacts/$AID/zip" -o apk.zip
             unzip -o apk.zip -d apk
           fi
-          ls -la apk; sha256sum apk/*.apk
+          ls -la apk
+          sha256sum apk/*.apk
 
       - name: Enable KVM
         run: |
