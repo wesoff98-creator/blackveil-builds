@@ -7,6 +7,14 @@ on:
         description: "A = base flags, B = all flags on, V0 = control build with no patch"
         required: true
         default: "A"
+      patch_file:
+        description: "patch file name inside the private repo"
+        required: false
+        default: "blackveil.patch"
+      label:
+        description: "artifact label (defaults to the variant)"
+        required: false
+        default: ""
 
 jobs:
   build:
@@ -20,7 +28,7 @@ jobs:
         run: |
           set -e
           git clone --depth 1 "https://x-access-token:$PAT@github.com/wesoff98-creator/blackveil.git" bvsrc
-          cp bvsrc/blackveil.patch ./blackveil.patch
+          cp "bvsrc/${{ inputs.patch_file }}" ./blackveil.patch
           ls -la blackveil.patch
           sha256sum blackveil.patch
 
@@ -127,14 +135,16 @@ jobs:
         working-directory: src
         run: |
           V="${{ inputs.variant }}"
+          L="${{ inputs.label }}"
+          [ -n "$L" ] || L="$V"
           mkdir -p out
-          find TMessagesProj_AppStandalone/build/outputs -name '*.apk' -exec cp {} "out/BlackVeil-$V.apk" \;
+          find TMessagesProj_AppStandalone/build/outputs -name '*.apk' -exec cp {} "out/BlackVeil-$L.apk" \;
           ls -la out
-          sha256sum "out/BlackVeil-$V.apk"
+          sha256sum "out/BlackVeil-$L.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BlackVeil-${{ inputs.variant }}
-          path: src/out/BlackVeil-${{ inputs.variant }}.apk
+          name: BlackVeil-${{ inputs.label }}
+          path: src/out/BlackVeil-${{ inputs.label }}.apk
           if-no-files-found: error
