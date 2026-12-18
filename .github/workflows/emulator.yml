@@ -15,6 +15,10 @@ on:
         description: "optional direct APK URL (control runs); empty means pull the artifact"
         required: false
         default: ""
+      control_url:
+        description: "optional second APK to install alongside (coexistence check)"
+        required: false
+        default: ""
       app_package:
         description: "package to launch"
         required: false
@@ -57,6 +61,9 @@ jobs:
             curl -sL -H "Authorization: token $PAT" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" -o apk.zip
             unzip -o apk.zip -d apk
           fi
+          if [ -n "${{ inputs.control_url }}" ]; then
+            curl -sL "${{ inputs.control_url }}" -o apk/control.apk || true
+          fi
           ls -la apk
           sha256sum apk/*.apk
 
@@ -87,6 +94,7 @@ jobs:
           name: smoke-output
           path: |
             00_splash.png
+            ui_home.xml
             01_launch.png
             02_after2min.png
             03_land.png
